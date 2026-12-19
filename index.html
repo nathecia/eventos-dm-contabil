@@ -619,7 +619,7 @@ function secPos(ev){
   const kpis=`<div class="kpis">
     <div class="kpi"><label class="fld"><span class="kl">Presentes no evento</span><input type="number" min="0" step="1" data-k="presentes" value="${ev.presentes==null?'':ev.presentes}" placeholder="Quantas pessoas foram"></label></div>
     <div class="kpi"><span class="kl">Pessoas previstas</span><span class="kv" data-b="${e}:cap"></span></div>
-    <div class="kpi"><span class="kl">Inscritos</span><span class="kv" data-b="${e}:insc"></span></div>
+    <div class="kpi"><label class="fld"><span class="kl">Inscritos</span><input type="number" min="0" step="1" data-k="inscritos" value="${ev.inscritos==null?'':ev.inscritos}" placeholder="Quantos se inscreveram"></label></div>
     <div class="kpi"><span class="kl">Comparecimento</span><span class="kv" data-b="${e}:compar"></span><span class="note" data-b="${e}:comparBase"></span></div></div>`;
   const body=`<div class="box" style="margin-top:14px"><span class="fl">Feedbacks</span><div style="height:12px"></div>${ev.feedbacks.length?`<div class="thead t-feed"><span>Quem enviou</span><span>Feedback</span><span></span></div>${rows}`:'<div class="empty">Nenhum feedback ainda. Adicione o que os participantes e a equipe comentaram depois do evento.</div>'}${addbtn('feedbacks','Adicionar feedback')}</div>`;
   return sec(ev,'posevento','Pós-evento',`${ev.feedbacks.length} ${ev.feedbacks.length===1?'feedback':'feedbacks'}`,kpis+body);
@@ -662,7 +662,6 @@ function updateComputed(id){
   setB(id,'cap',String(ev.cap));
   setB(id,'ck',`${c.done}/${c.total}`); setW(id,'ck',c.total?c.done/c.total*100:0);
   setB(id,'pres',ev.presentes==null?'A informar':String(ev.presentes));
-  setB(id,'insc',ev.inscritos==null?'A informar':String(ev.inscritos));
   const base=ev.inscritos||ev.cap;
   setB(id,'compar',ev.presentes!=null&&base?Math.round(ev.presentes/base*100)+'%':'—');
   setB(id,'comparBase',ev.inscritos?'dos inscritos':'das pessoas previstas');
@@ -774,6 +773,7 @@ document.addEventListener('input',e=>{
     }
   }else{
     if(k==='cap'){v=Math.max(0,v||0);$$('[data-list="custos"] [data-k="qtd"]:disabled',root).forEach(q=>{q.value=v});if(focusId===id)setTimeout(updateFocus)}
+    if(k==='inscritos')$$('[data-k="inscritos"]',root).forEach(q=>{if(q!==t)q.value=t.value});
     ev[k]=v;
   }
   touch(id);
