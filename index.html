@@ -149,10 +149,14 @@ select[data-st="warn"]{background:color-mix(in srgb,var(--warn) 22%,var(--field)
 .c{display:grid;gap:4px;min-width:0}
 .cl{display:none;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .t-prog{grid-template-columns:130px minmax(0,2fr) minmax(0,1fr) 36px}
-.t-custos{grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 126px 72px 118px 122px 126px 36px}
+.t-custos{grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 120px 66px 106px 112px 198px 36px}
 .t-pay{grid-template-columns:minmax(0,2fr) 150px 130px 64px 36px}
 .t-cont{grid-template-columns:130px minmax(0,1.3fr) minmax(0,1.5fr) 132px 36px}
 .t-parc{grid-template-columns:minmax(0,1.2fr) 176px minmax(0,1.3fr) minmax(0,1fr) 132px 36px}
+.t-feed{grid-template-columns:minmax(0,1fr) minmax(0,3fr) 36px}
+.grow.t-feed{align-items:start}
+.t-feed textarea{min-height:64px}
+.t-custos select{padding-left:8px;padding-right:4px}
 .tot{font:800 15px var(--font-display);font-variant-numeric:tabular-nums;padding:9px 0;white-space:nowrap}
 .pagocell{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
 .pagocell input{width:20px;height:20px;accent-color:var(--mint-text)}
@@ -453,15 +457,15 @@ const OBJ={
   50:'Entregar um conteúdo mão na massa sobre o tema da edição, com espaço para perguntas e conversa.',
   20:'Aprofundar o relacionamento com clientes e parceiros estratégicos em um encontro reservado.'
 };
-const ST_CUSTO=['A definir','Orçando','Aprovado','Incluso','Pago'];
+const ST_CUSTO=['A definir','Orçando','Aprovado','Incluso','Pendente pagamento','Pago'];
 const TP_CONT=['Palestra','Painel','Post','Vídeo','Material','Outro'];
 const ST_CONT=['Ideia','Em produção','Aprovado','Publicado'];
 const PAPEIS=['Patrocinador master','Patrocinador','Palestrante','Apoio','Fornecedor'];
 const ST_PARC=['Prospecção','Em conversa','Confirmado'];
 const ST_OK=new Set(['Aprovado','Incluso','Pago','Confirmado','Publicado']);
-const ST_WARN=new Set(['Orçando','Em conversa','Em produção']);
+const ST_WARN=new Set(['Orçando','Pendente pagamento','Em conversa','Em produção']);
 const stOf=s=>ST_OK.has(s)?'ok':ST_WARN.has(s)?'warn':'';
-const NAV=[['resumo','Resumo'],['objetivo','Objetivo'],['programacao','Programação'],['custos','Custos'],['previsao','Previsão'],['checklist','Checklist'],['conteudos','Conteúdos'],['parceiro','Parceiro'],['outros','Todos os eventos']];
+const NAV=[['resumo','Resumo'],['objetivo','Objetivo'],['programacao','Programação'],['custos','Custos'],['previsao','Previsão'],['checklist','Checklist'],['conteudos','Conteúdos'],['parceiro','Parceiro'],['posevento','Pós-evento'],['outros','Todos os eventos']];
 
 /* ---------- modelo ---------- */
 function makeEvent(n){
@@ -491,14 +495,14 @@ function makeEvent(n){
   ck.push(K('Depois do evento','Enviar fotos e materiais'),K('Depois do evento','Relatório de resultados'));
   return {id,n,tipo,cap,nome:SERIE[base],tema:'',local:first?'Arena das Dunas':'',localNota:'',data:first?'2026-12-16':'',hora:'',
     alerta:{local:first,data:first},inscricao:'Tikat',objetivo:OBJ[base],resultado:'',
-    programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[]};
+    programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[],progObs:'',presentes:null,feedbacks:[]};
 }
 const S={}; for(let n=1;n<=12;n++)S['e'+n]=makeEvent(n);
 function merge(id,d){
   const m=Object.assign(makeEvent(S[id].n),d||{});
   m.id=id; m.n=S[id].n; m.tipo=SEQ[m.n-1];
   m.alerta=Object.assign({local:false,data:false},(d&&d.alerta)||{});
-  ['programa','custos','pagamentos','checklist','conteudos','parceiros'].forEach(k=>{if(!Array.isArray(m[k]))m[k]=[]});
+  ['programa','custos','pagamentos','checklist','conteudos','parceiros','feedbacks'].forEach(k=>{if(!Array.isArray(m[k]))m[k]=[]});
   return m;
 }
 
@@ -540,6 +544,7 @@ function hero(ev){
     <div class="stats">
       <div class="stat"><span class="lbl">Custo previsto</span><span class="sv" data-b="${e}:custo"></span></div>
       <div class="stat"><span class="lbl">Checklist</span><span class="sv" data-b="${e}:ck"></span><div class="bar"><i data-w="${e}:ck" style="width:0%"></i></div></div>
+      <div class="stat"><span class="lbl">Presentes</span><span class="sv" data-b="${e}:pres"></span></div>
       <div class="stat"><span class="lbl">Parceiro</span><span class="sv" data-b="${e}:parc"></span></div>
     </div>
   </section>`;
@@ -550,7 +555,7 @@ function secObjetivo(ev){
 }
 function secProg(ev){
   const rows=ev.programa.map(r=>`<div class="grow t-prog" data-list="programa" data-id="${r.id}">${cell('Horário',`<input type="time" data-k="h" value="${esc(r.h)}">`)}${cell('Atividade',inp('t',r.t,'Atividade'))}${cell('Responsável',inp('r',r.r,'Quem conduz'))}${xbtn('Remover bloco')}</div>`).join('');
-  const body=`<div class="box"><p class="hint">Estrutura inicial para ajustar. Preencha horário e responsável de cada bloco.</p>${ev.programa.length?`<div class="thead t-prog"><span>Horário</span><span>Atividade</span><span>Responsável</span><span></span></div>${rows}`:'<div class="empty">Nenhum bloco ainda. Adicione o primeiro item da programação.</div>'}${addbtn('programa','Adicionar bloco')}</div>`;
+  const body=`<div class="box"><p class="hint">Estrutura inicial para ajustar. Preencha horário e responsável de cada bloco.</p>${ev.programa.length?`<div class="thead t-prog"><span>Horário</span><span>Atividade</span><span>Responsável</span><span></span></div>${rows}`:'<div class="empty">Nenhum bloco ainda. Adicione o primeiro item da programação.</div>'}${addbtn('programa','Adicionar bloco')}<label class="fld" style="margin-top:18px"><span class="fl">Observação</span><textarea data-k="progObs" rows="4" placeholder="Escreva aqui observações sobre a programação">${esc(ev.progObs)}</textarea></label></div>`;
   return sec(ev,'programacao','Programação',`${ev.programa.length} blocos`,body);
 }
 function custoRow(ev,r){
@@ -562,7 +567,7 @@ function custoRow(ev,r){
     ${cell('Qtd',`<input type="number" min="0" step="1" data-k="qtd" value="${pp?ev.cap:(r.qtd==null?1:r.qtd)}"${pp?' disabled':''}>`)}
     ${cell('Valor (R$)',`<input type="number" min="0" step="0.01" data-k="preco" value="${r.preco==null?'':r.preco}" placeholder="—">`)}
     ${cell('Total',`<output class="tot" data-rowtotal>${rowTxt(ev,r)}</output>`)}
-    ${cell('Status',sel(ST_CUSTO,r.status,'status',true))}
+    ${cell('Status',sel(ST_CUSTO,r.status,'status',true),'wide')}
     ${xbtn('Remover item')}</div>`;
 }
 function secCustos(ev){
@@ -608,7 +613,17 @@ function secParc(ev){
   const body=`<div class="box">${ev.parceiros.length?`<div class="thead t-parc"><span>Nome</span><span>Papel</span><span>Contrapartida</span><span>Contato</span><span>Status</span><span></span></div>${rows}`:'<div class="empty">Parceiro a definir. Adicione patrocinadores, palestrantes e apoiadores.</div>'}${addbtn('parceiros','Adicionar parceiro')}</div>`;
   return sec(ev,'parceiro','Parceiro',`${ev.parceiros.length} ${ev.parceiros.length===1?'parceiro':'parceiros'}`,body);
 }
-const eventInner=ev=>hero(ev)+secObjetivo(ev)+secProg(ev)+secCustos(ev)+secPrev(ev)+secCheck(ev)+secCont(ev)+secParc(ev);
+function secPos(ev){
+  const e=ev.id;
+  const rows=ev.feedbacks.map(r=>`<div class="grow t-feed" data-list="feedbacks" data-id="${r.id}">${cell('Quem enviou',inp('nome',r.nome,'Nome (opcional)'))}${cell('Feedback',`<textarea data-k="texto" rows="2" placeholder="Escreva o feedback">${esc(r.texto)}</textarea>`,'wide')}${xbtn('Remover feedback')}</div>`).join('');
+  const kpis=`<div class="kpis">
+    <div class="kpi"><label class="fld"><span class="kl">Presentes no evento</span><input type="number" min="0" step="1" data-k="presentes" value="${ev.presentes==null?'':ev.presentes}" placeholder="Quantas pessoas foram"></label></div>
+    <div class="kpi"><span class="kl">Pessoas previstas</span><span class="kv" data-b="${e}:cap"></span></div>
+    <div class="kpi"><span class="kl">Comparecimento</span><span class="kv" data-b="${e}:compar"></span></div></div>`;
+  const body=`<div class="box" style="margin-top:14px"><span class="fl">Feedbacks</span><div style="height:12px"></div>${ev.feedbacks.length?`<div class="thead t-feed"><span>Quem enviou</span><span>Feedback</span><span></span></div>${rows}`:'<div class="empty">Nenhum feedback ainda. Adicione o que os participantes e a equipe comentaram depois do evento.</div>'}${addbtn('feedbacks','Adicionar feedback')}</div>`;
+  return sec(ev,'posevento','Pós-evento',`${ev.feedbacks.length} ${ev.feedbacks.length===1?'feedback':'feedbacks'}`,kpis+body);
+}
+const eventInner=ev=>hero(ev)+secObjetivo(ev)+secProg(ev)+secCustos(ev)+secPrev(ev)+secCheck(ev)+secCont(ev)+secParc(ev)+secPos(ev);
 
 /* ---------- lista dos eventos ---------- */
 function rowHTML(ev){
@@ -645,6 +660,8 @@ function updateComputed(id){
   setB(id,'pend',pend?`${pend} ${pend===1?'item ainda sem valor':'itens ainda sem valor'}.`:'Todos os itens têm valor.');
   setB(id,'cap',String(ev.cap));
   setB(id,'ck',`${c.done}/${c.total}`); setW(id,'ck',c.total?c.done/c.total*100:0);
+  setB(id,'pres',ev.presentes==null?'A informar':String(ev.presentes));
+  setB(id,'compar',ev.presentes!=null&&ev.cap?Math.round(ev.presentes/ev.cap*100)+'%':'—');
   setB(id,'parc',ev.parceiros.map(p=>p.nome).filter(Boolean).join(', ')||'A definir');
   const s=ev.verba==null?null:ev.verba-tot;
   setB(id,'saldo',s==null?'—':brl(s));
@@ -733,7 +750,8 @@ const FACT={
   pagamentos:()=>({id:rid('g'),desc:'',venc:'',valor:null,pago:false}),
   checklist:g=>({id:rid('k'),g,t:'',ok:false,due:'',al:false}),
   conteudos:()=>({id:rid('t'),tipo:'Post',titulo:'',link:'',status:'Ideia'}),
-  parceiros:()=>({id:rid('r'),nome:'',papel:'Patrocinador',contra:'',contato:'',status:'Em conversa'})
+  parceiros:()=>({id:rid('r'),nome:'',papel:'Patrocinador',contra:'',contato:'',status:'Em conversa'}),
+  feedbacks:()=>({id:rid('f'),nome:'',texto:''})
 };
 document.addEventListener('input',e=>{
   const t=e.target, k=t.dataset&&t.dataset.k; if(!k)return;
@@ -766,7 +784,7 @@ document.addEventListener('click',e=>{
   else if(act==='add'){
     const list=b.dataset.list, it=FACT[list](b.dataset.g);
     ev[list].push(it); mount(id); touch(id);
-    const f=$(`[data-ev-root="${id}"] [data-id="${it.id}"] input:not([type=checkbox])`); if(f)f.focus();
+    const f=$(`[data-ev-root="${id}"] [data-id="${it.id}"] :is(input:not([type=checkbox]),textarea)`); if(f)f.focus();
   }else if(act==='del'){
     const row=b.closest('[data-id]'); if(!row)return;
     ev[row.dataset.list]=ev[row.dataset.list].filter(x=>x.id!==row.dataset.id);
