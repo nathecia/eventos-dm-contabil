@@ -495,7 +495,7 @@ function makeEvent(n){
   ck.push(K('Depois do evento','Enviar fotos e materiais'),K('Depois do evento','Relatório de resultados'));
   return {id,n,tipo,cap,nome:SERIE[base],tema:'',local:first?'Arena das Dunas':'',localNota:'',data:first?'2026-12-16':'',hora:'',
     alerta:{local:first,data:first},inscricao:'Tikat',objetivo:OBJ[base],resultado:'',
-    programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[],progObs:'',presentes:null,feedbacks:[]};
+    programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[],progObs:'',inscritos:null,presentes:null,feedbacks:[]};
 }
 const S={}; for(let n=1;n<=12;n++)S['e'+n]=makeEvent(n);
 function merge(id,d){
@@ -538,7 +538,7 @@ function hero(ev){
         ${tile(ev,'local','Local',`<input class="bi" data-k="local" value="${esc(ev.local)}" placeholder="Onde será o evento" aria-label="Local"><input data-k="localNota" value="${esc(ev.localNota)}" placeholder="Observação (ex.: orçamento do local)" aria-label="Observação do local">`)}
         ${tile(ev,'data','Data',`<div class="two eq"><input class="bi" type="date" data-k="data" value="${esc(ev.data)}" aria-label="Data"><input type="time" data-k="hora" value="${esc(ev.hora)}" aria-label="Horário de início"></div><span class="note">Data e horário de início</span>`)}
         <div class="tile"><div class="tile-h"><span class="lbl">Formato</span></div><div class="two"><input class="bi" type="number" min="1" step="1" data-k="cap" value="${ev.cap}" aria-label="Quantidade de pessoas"><span class="unit">pessoas</span></div><span class="note">${esc(TIPOS[CAPS[ev.tipo]])}</span></div>
-        <div class="tile"><div class="tile-h"><span class="lbl">Inscrição</span></div><input class="bi" data-k="inscricao" value="${esc(ev.inscricao)}" placeholder="Plataforma de inscrição" aria-label="Inscrição"><span class="note">Plataforma de inscrição</span></div>
+        <div class="tile"><div class="tile-h"><span class="lbl">Inscrição</span></div><input class="bi" data-k="inscricao" value="${esc(ev.inscricao)}" placeholder="Plataforma de inscrição" aria-label="Inscrição"><div class="two"><input type="number" min="0" step="1" data-k="inscritos" value="${ev.inscritos==null?'':ev.inscritos}" placeholder="Quantos inscritos" aria-label="Quantidade de inscritos"><span class="unit">inscritos</span></div></div>
       </div>
     </div>
     <div class="stats">
@@ -619,7 +619,8 @@ function secPos(ev){
   const kpis=`<div class="kpis">
     <div class="kpi"><label class="fld"><span class="kl">Presentes no evento</span><input type="number" min="0" step="1" data-k="presentes" value="${ev.presentes==null?'':ev.presentes}" placeholder="Quantas pessoas foram"></label></div>
     <div class="kpi"><span class="kl">Pessoas previstas</span><span class="kv" data-b="${e}:cap"></span></div>
-    <div class="kpi"><span class="kl">Comparecimento</span><span class="kv" data-b="${e}:compar"></span></div></div>`;
+    <div class="kpi"><span class="kl">Inscritos</span><span class="kv" data-b="${e}:insc"></span></div>
+    <div class="kpi"><span class="kl">Comparecimento</span><span class="kv" data-b="${e}:compar"></span><span class="note" data-b="${e}:comparBase"></span></div></div>`;
   const body=`<div class="box" style="margin-top:14px"><span class="fl">Feedbacks</span><div style="height:12px"></div>${ev.feedbacks.length?`<div class="thead t-feed"><span>Quem enviou</span><span>Feedback</span><span></span></div>${rows}`:'<div class="empty">Nenhum feedback ainda. Adicione o que os participantes e a equipe comentaram depois do evento.</div>'}${addbtn('feedbacks','Adicionar feedback')}</div>`;
   return sec(ev,'posevento','Pós-evento',`${ev.feedbacks.length} ${ev.feedbacks.length===1?'feedback':'feedbacks'}`,kpis+body);
 }
@@ -661,7 +662,10 @@ function updateComputed(id){
   setB(id,'cap',String(ev.cap));
   setB(id,'ck',`${c.done}/${c.total}`); setW(id,'ck',c.total?c.done/c.total*100:0);
   setB(id,'pres',ev.presentes==null?'A informar':String(ev.presentes));
-  setB(id,'compar',ev.presentes!=null&&ev.cap?Math.round(ev.presentes/ev.cap*100)+'%':'—');
+  setB(id,'insc',ev.inscritos==null?'A informar':String(ev.inscritos));
+  const base=ev.inscritos||ev.cap;
+  setB(id,'compar',ev.presentes!=null&&base?Math.round(ev.presentes/base*100)+'%':'—');
+  setB(id,'comparBase',ev.inscritos?'dos inscritos':'das pessoas previstas');
   setB(id,'parc',ev.parceiros.map(p=>p.nome).filter(Boolean).join(', ')||'A definir');
   const s=ev.verba==null?null:ev.verba-tot;
   setB(id,'saldo',s==null?'—':brl(s));
