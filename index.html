@@ -127,6 +127,7 @@ select[data-st="warn"]{background:color-mix(in srgb,var(--warn) 22%,var(--field)
 .tile .two.eq{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .unit{font-weight:700;color:var(--muted);font-size:14px}
 .note{font-size:12px;color:var(--muted);font-weight:600}
+.abrir{border-radius:999px;padding:9px 18px;background:var(--mint);color:var(--mint-ink);font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
 .stats{display:flex;flex-wrap:wrap;gap:14px 40px;padding-top:22px;border-top:1px solid var(--line)}
 .stat{display:grid;gap:4px;min-width:0}
 .stat .sv{font:800 20px var(--font-display);font-variant-numeric:tabular-nums}
@@ -548,7 +549,7 @@ function makeEvent(n){
   ck.push(K('Depois do evento','Enviar fotos e materiais'),K('Depois do evento','Relatório de resultados'));
   return {id,n,tipo,cap,nome:SERIE[base],tema:'',local:first?'Arena das Dunas':'',localNota:'',data:first?'2026-12-16':'',hora:'',
     alerta:{local:first,data:first},inscricao:'Tikat',objetivo:OBJ[base],resultado:'',
-    programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[],progObs:'',inscritos:null,presentes:null,feedbacks:[]};
+    programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[],progObs:'',drive:'',inscritos:null,presentes:null,feedbacks:[]};
 }
 const S={}; for(let n=1;n<=12;n++)S['e'+n]=makeEvent(n);
 const LISTS=['programa','custos','pagamentos','checklist','conteudos','parceiros','feedbacks'];
@@ -646,6 +647,7 @@ function hero(ev){
       <div class="stat"><span class="lbl">Presentes</span><span class="sv" data-b="${e}:pres"></span></div>
       <div class="stat"><span class="lbl">Parceiro</span><span class="sv" data-b="${e}:parc"></span></div>
     </div>
+    <div class="tile"><div class="tile-h"><span class="lbl">Drive</span></div><div class="two"><input data-k="drive" value="${esc(ev.drive)}" placeholder="Cole aqui o link do Drive" aria-label="Link do Drive" inputmode="url" autocapitalize="off" spellcheck="false"><a class="abrir" data-drive="${e}" target="_blank" rel="noopener noreferrer" hidden>Abrir</a></div></div>
     <div class="prazos" data-prazos="${e}" hidden></div>
   </section>`;
 }
@@ -766,7 +768,13 @@ function updatePrazos(id){
   const html=ps.length?`<span class="lbl">Prazos: ${[v?`${v} ${v===1?'vencido':'vencidos'}`:'',q?`${q} nos próximos 7 dias`:''].filter(Boolean).join(' · ')}</span><ul>${ps.slice(0,5).map(p=>`<li><button type="button" data-act="ir" data-alvo="${p.list}" data-item="${esc(p.id)}"><span class="due${p.d<0?' late':''}">${prazoTxt(p.d)}</span>${esc(p.t)}</button></li>`).join('')}</ul>${ps.length>5?`<span class="note">e mais ${ps.length-5}</span>`:''}`:'';
   if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html;box.hidden=!html}
 }
+// Só vira link o que for endereço de internet (http ou https).
+function linkDe(v){
+  v=String(v||'').trim(); if(!v||/\s/.test(v))return '';
+  try{const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:'https://'+v);return /^https?:$/.test(u.protocol)&&u.hostname.includes('.')?u.href:''}catch(e){return ''}
+}
 function updateComputed(id){
+  $$(`[data-drive="${id}"]`).forEach(a=>{const h=linkDe(S[id].drive);a.hidden=!h;if(h)a.href=h;else a.removeAttribute('href')});
   const ev=S[id], tot=custoTotal(ev), pend=pendentes(ev), c=chk(ev);
   setB(id,'custo',brl(tot));
   setB(id,'custoPP',ev.cap?brl(tot/ev.cap):'—');
