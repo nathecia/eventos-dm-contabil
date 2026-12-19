@@ -215,6 +215,46 @@ select[data-st="warn"]{background:color-mix(in srgb,var(--warn) 22%,var(--field)
 .chev{font-size:24px;line-height:1;color:var(--muted);justify-self:end}
 .row.open .chev{transform:rotate(90deg)}
 .panel{padding:8px 4px 24px}
+.due:empty{display:none}
+.due{justify-self:start;padding:2px 9px;border-radius:999px;border:1px solid var(--warn-text);color:var(--warn-text);font-size:11px;font-weight:800;white-space:nowrap}
+.due.late{background:var(--warn);border-color:var(--warn);color:var(--warn-ink)}
+.ck-tags{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.prazos{border:1px solid var(--warn);background:rgba(255,200,87,.1);border-radius:18px;padding:14px 16px;display:grid;gap:8px}
+.prazos ul{list-style:none;display:grid;gap:6px}
+.prazos button{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:none;border:0;padding:2px 0;font-weight:700;font-size:14px;text-align:left;overflow-wrap:anywhere}
+.prazos button:hover{text-decoration:underline}
+.toasts{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);z-index:90;display:grid;gap:8px;width:min(92vw,460px)}
+.toast{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 12px 12px 18px;border-radius:16px;background:#fff;color:#14094F;box-shadow:0 8px 30px rgba(5,2,30,.4);font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.toast button{flex:none;border:0;border-radius:999px;padding:8px 16px;background:#0B0538;color:#22E8A9;font-weight:800;font-size:13px}
+#report{display:none}
+@page{size:A4;margin:14mm}
+@media print{
+  body.printing{background:#fff;color:#14094F;font-size:10.5pt;color-scheme:light}
+  body.printing::before{display:none}
+  body.printing>*:not(#report){display:none!important}
+  body.printing #report{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #report header{display:flex;align-items:center;gap:18px;background:#02DDA7;color:#0B0538;border-radius:14px;padding:14px 18px}
+  #report header img{height:34px}
+  #report h1{margin:0;font:800 17pt/1.15 var(--font-display)}
+  #report header p{margin:3px 0 0;font-weight:600;font-size:9.5pt}
+  #report h2{margin:20px 0 8px;font:800 12.5pt var(--font-display);break-after:avoid}
+  #report p{margin:0 0 6px;white-space:pre-line;overflow-wrap:anywhere}
+  #report .rk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  #report .rk div{border:1px solid #CFCBE6;border-radius:10px;padding:9px 11px}
+  #report .rk span{display:block;font-size:8.5pt;font-weight:600;color:#575291}
+  #report .rk b{font:800 14pt var(--font-display)}
+  #report table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  #report th{text-align:left;color:#575291;font-weight:700;border-bottom:1.5px solid #14094F;padding:4px 8px 4px 0}
+  #report td{border-bottom:1px solid #DDDAEE;padding:5px 8px 5px 0;vertical-align:top;overflow-wrap:anywhere}
+  #report .n{text-align:right;padding-right:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #report tfoot td{font-weight:800;border-bottom:0}
+  #report tr,#report blockquote{break-inside:avoid}
+  #report blockquote{margin:0 0 8px;padding:8px 12px;background:#F2F0FA;border-radius:10px}
+  #report blockquote b{display:block;font-size:9pt;color:#575291}
+  #report blockquote p{margin:0}
+  #report ul{margin:0;padding-left:18px}
+  #report footer{margin-top:22px;font-size:8.5pt;color:#575291}
+}
 .foot{margin:56px 0 0;font-size:12px;color:var(--muted)}
 .foot p{margin:0}
 .tools{display:flex;flex-wrap:wrap;gap:0 8px}
@@ -238,8 +278,10 @@ select[data-st="warn"]{background:color-mix(in srgb,var(--warn) 22%,var(--field)
   .row-head .chev{grid-column:3;grid-row:1}
   .row-head .row-meta{grid-column:2/4}
   .ck{grid-template-columns:22px minmax(0,1fr) 34px}
-  .ck .mini,.ck .ck-d{grid-column:2}
-  .ck .mini{justify-self:start}
+  .ck .ck-tags,.ck .ck-d{grid-column:2}
+  .ck-tags{flex-direction:row}
+  .ck-tags:not(:has(.mini)):has(.due:empty){display:none}
+  .prazos .lbl{text-align:center}
   .hero-top{justify-content:center;text-align:center}
   .hero .name{text-align:center;flex-basis:100%}
   .hero-body>div:first-child{text-align:center}
@@ -353,6 +395,8 @@ select[data-st="warn"]{background:color-mix(in srgb,var(--warn) 22%,var(--field)
     <div class="row-btn"><button type="button" class="sec2" id="pw-cancel">Cancelar</button><button type="submit" class="pri" id="pw-ok">Salvar nova senha</button></div>
   </form>
 </dialog>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div id="report"></div>
 
 <script>
 (function(){
@@ -407,10 +451,19 @@ function api(path,opt={}){
   if(/^eyJ/.test(CFG.supabaseKey))h.Authorization='Bearer '+CFG.supabaseKey;
   return fetch(CFG.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/'+path,Object.assign({},opt,{headers:Object.assign(h,opt.headers||{})}));
 }
+// Só grava se a linha ainda for a que este navegador conhece. Devolve null quando outra pessoa salvou antes.
 async function remoteSave(id,payload){
-  const body=JSON.stringify({id,payload,updated_at:new Date().toISOString()});
-  const r=await api('dm_eventos?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body,keepalive:body.length<60000});
+  const linha={payload,updated_at:new Date().toISOString()}, v=ver[id], body=JSON.stringify(v?linha:Object.assign({id},linha));
+  const r=await api(v?`dm_eventos?id=eq.${id}&updated_at=eq.${encodeURIComponent(v)}&select=updated_at`:'dm_eventos?select=updated_at',
+    {method:v?'PATCH':'POST',headers:{Prefer:'return=representation'},body,keepalive:body.length<60000});
+  if(r.status===409)return null;
   if(!r.ok){const e=new Error('salvar');e.status=r.status;throw e}
+  const j=await r.json(); return j.length?j[0].updated_at:null;
+}
+async function remoteRow(id){
+  const r=await api(`dm_eventos?id=eq.${id}&select=payload,updated_at`);
+  if(!r.ok){const e=new Error('carregar');e.status=r.status;throw e}
+  return (await r.json())[0]||null;
 }
 async function loadRecord(){
   if(REMOTE){
@@ -438,7 +491,7 @@ function remember(dek,persist){
   try{const v=b64(dek);sessionStorage.setItem(SKEY,v);if(persist)localStorage.setItem(SKEY,v);else localStorage.removeItem(SKEY)}catch(e){}
 }
 async function remoteLoad(){
-  const r=await api('dm_eventos?select=id,payload');
+  const r=await api('dm_eventos?select=id,payload,updated_at');
   if(!r.ok){const e=new Error('carregar');e.status=r.status;throw e}
   return r.json();
 }
@@ -498,13 +551,59 @@ function makeEvent(n){
     programa,custos,verba:null,pagamentos:[],checklist:ck,conteudos:[],identidade:first?'Própria (link em anexo)':'',notas:'',parceiros:[],progObs:'',inscritos:null,presentes:null,feedbacks:[]};
 }
 const S={}; for(let n=1;n<=12;n++)S['e'+n]=makeEvent(n);
+const LISTS=['programa','custos','pagamentos','checklist','conteudos','parceiros','feedbacks'];
 function merge(id,d){
   const m=Object.assign(makeEvent(S[id].n),d||{});
   m.id=id; m.n=S[id].n; m.tipo=SEQ[m.n-1];
   m.alerta=Object.assign({local:false,data:false},(d&&d.alerta)||{});
-  ['programa','custos','pagamentos','checklist','conteudos','parceiros','feedbacks'].forEach(k=>{if(!Array.isArray(m[k]))m[k]=[]});
+  LISTS.forEach(k=>{if(!Array.isArray(m[k]))m[k]=[]});
   return m;
 }
+
+/* ---------- edição ao mesmo tempo ----------
+   base = última versão igual à do banco. Comparando com ela dá para saber o que cada pessoa mudou e juntar as duas edições. */
+const clone=x=>JSON.parse(JSON.stringify(x)), same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const base={}, ver={}, gen={}; Object.keys(S).forEach(id=>{base[id]=clone(S[id]);gen[id]=0});
+const keysOf=(a,b)=>[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])];
+const changed=(a,b)=>keysOf(a,b).some(k=>!same(a[k],b[k]));
+function mergeFields(b,m,t,conf,ref){
+  const out={};
+  keysOf(t,m).forEach(k=>{
+    const eu=!same(m[k],b[k]);
+    out[k]=eu?m[k]:t[k];
+    if(eu&&!same(t[k],b[k])&&!same(m[k],t[k]))conf.push(Object.assign({k,v:t[k]},ref));
+  });
+  return out;
+}
+function merge3(b,m,t){
+  const conf=[], rest=o=>{const c=Object.assign({},o);LISTS.forEach(k=>delete c[k]);delete c.alerta;return c};
+  const ev=mergeFields(rest(b),rest(m),rest(t),conf,{});
+  ev.alerta=mergeFields(b.alerta,m.alerta,t.alerta,[],{});
+  LISTS.forEach(list=>{
+    const by=o=>new Map(o[list].map(x=>[x.id,x])), B=by(b), M=by(m), T=by(t), res=[];
+    m[list].forEach(x=>{
+      const o=B.get(x.id), y=T.get(x.id);
+      if(y)res.push(mergeFields(o||{},x,y,conf,{list,id:x.id}));
+      else if(!o||changed(o,x))res.push(x); // a outra pessoa apagou, mas eu mexi: fica
+    });
+    t[list].forEach((y,i)=>{
+      if(M.has(y.id))return;
+      const o=B.get(y.id); if(o&&!changed(o,y))return; // eu apaguei e ninguém mexeu
+      const prev=t[list].slice(0,i).reverse().find(p=>res.some(x=>x.id===p.id));
+      res.splice(prev?res.findIndex(x=>x.id===prev.id)+1:0,0,y);
+    });
+    ev[list]=res;
+  });
+  return {ev:clone(ev),conf};
+}
+
+/* ---------- prazos ---------- */
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const diasAte=iso=>/^2\d{3}-\d\d-\d\d$/.test(iso||'')?Math.round((Date.parse(iso)-Date.parse(hoje()))/864e5):null;
+const prazoTxt=d=>d==null||d>7?'':d<0?`venceu há ${-d} ${d===-1?'dia':'dias'}`:d===0?'vence hoje':d===1?'vence amanhã':`vence em ${d} dias`;
+const prazos=ev=>[...ev.checklist.filter(i=>!i.ok).map(i=>({list:'checklist',id:i.id,t:i.t||'Tarefa sem nome',d:diasAte(i.due)})),
+  ...ev.pagamentos.filter(p=>!p.pago).map(p=>({list:'pagamentos',id:p.id,t:'Pagamento: '+(p.desc||'sem descrição'),d:diasAte(p.venc)}))]
+  .filter(x=>x.d!=null&&x.d<=7).sort((a,b)=>a.d-b.d);
 
 const qtyOf=(ev,r)=>r.modo==='pp'?(ev.cap||0):(r.qtd==null?1:r.qtd);
 const rowTotal=(ev,r)=>r.preco==null?0:r.preco*qtyOf(ev,r);
@@ -547,6 +646,7 @@ function hero(ev){
       <div class="stat"><span class="lbl">Presentes</span><span class="sv" data-b="${e}:pres"></span></div>
       <div class="stat"><span class="lbl">Parceiro</span><span class="sv" data-b="${e}:parc"></span></div>
     </div>
+    <div class="prazos" data-prazos="${e}" hidden></div>
   </section>`;
 }
 function secObjetivo(ev){
@@ -576,7 +676,7 @@ function secCustos(ev){
   return sec(ev,'custos','Custos',`${ev.custos.length} itens`,body);
 }
 function payRow(r){
-  return `<div class="grow t-pay" data-list="pagamentos" data-id="${r.id}">${cell('Descrição',inp('desc',r.desc,'Ex.: sinal do local'),'wide')}${cell('Vencimento',`<input type="date" data-k="venc" value="${esc(r.venc)}">`)}${cell('Valor (R$)',`<input type="number" min="0" step="0.01" data-k="valor" value="${r.valor==null?'':r.valor}" placeholder="—">`)}<label class="c"><span class="cl">Pago</span><span class="pagocell"><input type="checkbox" data-k="pago"${r.pago?' checked':''}>Pago</span></label>${xbtn('Remover pagamento')}</div>`;
+  return `<div class="grow t-pay" data-list="pagamentos" data-id="${r.id}">${cell('Descrição',inp('desc',r.desc,'Ex.: sinal do local'),'wide')}${cell('Vencimento',`<input type="date" data-k="venc" value="${esc(r.venc)}"><span class="due"></span>`)}${cell('Valor (R$)',`<input type="number" min="0" step="0.01" data-k="valor" value="${r.valor==null?'':r.valor}" placeholder="—">`)}<label class="c"><span class="cl">Pago</span><span class="pagocell"><input type="checkbox" data-k="pago"${r.pago?' checked':''}>Pago</span></label>${xbtn('Remover pagamento')}</div>`;
 }
 function barsHTML(ev){
   const tot=custoTotal(ev);
@@ -596,7 +696,7 @@ function secPrev(ev){
   return sec(ev,'previsao','Previsão <span class="hl">financeira</span>','',kpis+split);
 }
 function ckItem(i){
-  return `<li class="ck${i.ok?' done':''}" data-list="checklist" data-id="${i.id}"><input type="checkbox" data-k="ok"${i.ok?' checked':''} aria-label="Concluído"><input class="ck-t" data-k="t" value="${esc(i.t)}" placeholder="Tarefa">${i.al?'<span class="mini">alerta</span>':'<span></span>'}<input class="ck-d" type="date" data-k="due" value="${esc(i.due)}" aria-label="Prazo">${xbtn('Remover tarefa')}</li>`;
+  return `<li class="ck${i.ok?' done':''}" data-list="checklist" data-id="${i.id}"><input type="checkbox" data-k="ok"${i.ok?' checked':''} aria-label="Concluído"><input class="ck-t" data-k="t" value="${esc(i.t)}" placeholder="Tarefa"><span class="ck-tags">${i.al?'<span class="mini">alerta</span>':''}<span class="due"></span></span><input class="ck-d" type="date" data-k="due" value="${esc(i.due)}" aria-label="Prazo">${xbtn('Remover tarefa')}</li>`;
 }
 function secCheck(ev){
   const groups=Array.from(new Set(ev.checklist.map(i=>i.g)));
@@ -621,7 +721,7 @@ function secPos(ev){
     <div class="kpi"><span class="kl">Pessoas previstas</span><span class="kv" data-b="${e}:cap"></span></div>
     <div class="kpi"><label class="fld"><span class="kl">Inscritos</span><input type="number" min="0" step="1" data-k="inscritos" value="${ev.inscritos==null?'':ev.inscritos}" placeholder="Quantos se inscreveram"></label></div>
     <div class="kpi"><span class="kl">Comparecimento</span><span class="kv" data-b="${e}:compar"></span><span class="note" data-b="${e}:comparBase"></span></div></div>`;
-  const body=`<div class="box" style="margin-top:14px"><span class="fl">Feedbacks</span><div style="height:12px"></div>${ev.feedbacks.length?`<div class="thead t-feed"><span>Quem enviou</span><span>Feedback</span><span></span></div>${rows}`:'<div class="empty">Nenhum feedback ainda. Adicione o que os participantes e a equipe comentaram depois do evento.</div>'}${addbtn('feedbacks','Adicionar feedback')}</div>`;
+  const body=`<div class="box" style="margin-top:14px"><span class="fl">Feedbacks</span><div style="height:12px"></div>${ev.feedbacks.length?`<div class="thead t-feed"><span>Quem enviou</span><span>Feedback</span><span></span></div>${rows}`:'<div class="empty">Nenhum feedback ainda. Adicione o que os participantes e a equipe comentaram depois do evento.</div>'}${addbtn('feedbacks','Adicionar feedback')}</div><button type="button" class="add" data-act="relatorio">Gerar relatório em PDF</button><p class="sub-hint">Junta presença, custos, feedbacks e checklist deste evento. Na janela que abrir, escolha “Salvar como PDF”.</p>`;
   return sec(ev,'posevento','Pós-evento',`${ev.feedbacks.length} ${ev.feedbacks.length===1?'feedback':'feedbacks'}`,kpis+body);
 }
 const eventInner=ev=>hero(ev)+secObjetivo(ev)+secProg(ev)+secCustos(ev)+secPrev(ev)+secCheck(ev)+secCont(ev)+secParc(ev)+secPos(ev);
@@ -654,6 +754,18 @@ function updateRow(id){
   setB(id,'rowDate',ev.data?fmtD(ev.data)+(ev.hora?' · '+ev.hora:''):'Data a definir');
   setB(id,'rowLocal',ev.local&&!/definir/i.test(ev.local)?ev.local:'Local a definir');
 }
+function updatePrazos(id){
+  const root=$(`[data-ev-root="${id}"]`), box=$(`[data-prazos="${id}"]`); if(!root||!box)return;
+  const ps=prazos(S[id]), by=new Map(ps.map(p=>[p.list+p.id,p.d]));
+  $$('.due',root).forEach(el=>{
+    const row=el.closest('[data-list]'); if(!row)return;
+    const d=by.get(row.dataset.list+row.dataset.id);
+    el.textContent=prazoTxt(d); el.classList.toggle('late',d<0);
+  });
+  const v=ps.filter(p=>p.d<0).length, q=ps.length-v;
+  const html=ps.length?`<span class="lbl">Prazos: ${[v?`${v} ${v===1?'vencido':'vencidos'}`:'',q?`${q} nos próximos 7 dias`:''].filter(Boolean).join(' · ')}</span><ul>${ps.slice(0,5).map(p=>`<li><button type="button" data-act="ir" data-alvo="${p.list}" data-item="${esc(p.id)}"><span class="due${p.d<0?' late':''}">${prazoTxt(p.d)}</span>${esc(p.t)}</button></li>`).join('')}</ul>${ps.length>5?`<span class="note">e mais ${ps.length-5}</span>`:''}`:'';
+  if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html;box.hidden=!html}
+}
 function updateComputed(id){
   const ev=S[id], tot=custoTotal(ev), pend=pendentes(ev), c=chk(ev);
   setB(id,'custo',brl(tot));
@@ -677,11 +789,35 @@ function updateComputed(id){
     const st=alertState(ev,k);
     $$(`[data-tile="${id}:${k}"]`).forEach(t=>{t.classList.toggle('alert',st==='on');const b=$('.flag',t);b.className='flag '+st;b.textContent=ALBL[st];b.setAttribute('aria-pressed',String(ev.alerta[k]))});
   });
+  updatePrazos(id);
   updateRow(id);
 }
 function mount(id){
   const root=$(`[data-ev-root="${id}"]`); if(!root)return;
   root.innerHTML=eventInner(S[id]); mounted.add(id); updateComputed(id);
+}
+// Redesenha sem tirar o cursor de quem está digitando.
+const late=new Set();
+function redraw(id){
+  if(focusId===id)updateFocus();
+  if(!mounted.has(id)){updateComputed(id);return}
+  const root=$(`[data-ev-root="${id}"]`), a=document.activeElement, has=root.contains(a)&&a.dataset.k;
+  if(has&&!/^text(area)?$/.test(a.type)){updateComputed(id);late.add(id);return}
+  const row=has&&a.closest('[data-id]'), sc=has&&a.closest('section'), pos=has&&[a.selectionStart,a.selectionEnd,a.scrollTop];
+  mount(id);
+  if(!has)return;
+  const f=$(`#${sc.id} ${row?`[data-id="${row.dataset.id}"] `:''}[data-k="${a.dataset.k}"]`); if(!f)return;
+  f.focus({preventScroll:true}); f.setSelectionRange(pos[0],pos[1]); f.scrollTop=pos[2];
+}
+document.addEventListener('focusout',()=>setTimeout(()=>{const ids=[...late];late.clear();ids.forEach(redraw)}));
+
+/* ---------- avisos com ação ---------- */
+function toast(msg,label,fn){
+  const box=$('#toasts'), t=document.createElement('div'), m=document.createElement('span'), b=document.createElement('button');
+  t.className='toast'; m.textContent=msg; b.type='button'; b.textContent=label;
+  b.addEventListener('click',()=>{t.remove();fn()});
+  t.append(m,b); box.append(t); while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>t.remove(),12000);
 }
 const refreshAll=()=>Object.keys(S).forEach(id=>mounted.has(id)?mount(id):updateComputed(id));
 
@@ -694,14 +830,35 @@ function touch(id){
   updateComputed(id); dirty.add(id); setSave('saving');
   clearTimeout(timers[id]); timers[id]=setTimeout(()=>flush(id),800);
 }
+async function save(id,payload){
+  if(REMOTE)return remoteSave(id,payload);
+  const cur=localStorage.getItem(LKEY+id); if(cur&&cur!==seen[id])return null;
+  localStorage.setItem(LKEY+id,payload); return 'local';
+}
+// Outra pessoa salvou antes: junta o que ela mudou com o que eu mudei.
+async function reconcile(id){
+  const row=REMOTE?await remoteRow(id):{payload:localStorage.getItem(LKEY+id),updated_at:'local'};
+  if(!row||!row.payload){ver[id]=null;return}
+  let d=null; try{d=await decrypt(row.payload)}catch(e){} // gravado com uma chave antiga: substitui
+  ver[id]=row.updated_at; seen[id]=row.payload; gen[id]++;
+  if(!d)return;
+  const deles=merge(id,d), {ev,conf}=merge3(base[id],S[id],deles);
+  S[id]=ev; base[id]=deles; redraw(id);
+  if(conf.length)toast(conf.length===1?'Outra pessoa mudou o mesmo campo ao mesmo tempo. Ficou o que você escreveu.':`Outra pessoa mudou os mesmos ${conf.length} campos ao mesmo tempo. Ficou o que você escreveu.`,'Usar o dela',()=>{
+    conf.forEach(c=>{const alvo=c.list?S[id][c.list].find(x=>x.id===c.id):S[id];if(alvo)alvo[c.k]=c.v});
+    redraw(id); touch(id);
+  });
+}
 async function flush(id){
   if(writing.has(id)){again.add(id);return}
   writing.add(id); dirty.delete(id);
   try{
-    const payload=await encrypt(S[id]);
-    if(REMOTE)await remoteSave(id,payload);
-    else localStorage.setItem(LKEY+id,payload);
-    seen[id]=payload;
+    for(let i=0;;i++){
+      const snap=clone(S[id]), payload=await encrypt(snap), v=await save(id,payload);
+      if(v){ver[id]=v;seen[id]=payload;base[id]=snap;gen[id]++;break}
+      if(i>4)throw new Error('disputa');
+      await reconcile(id);
+    }
   }catch(e){
     dirty.add(id);
     if(isDenied(e))setSave('denied');
@@ -714,14 +871,14 @@ async function flush(id){
 }
 function flushAll(){Array.from(dirty).forEach(id=>{clearTimeout(timers[id]);flush(id)})}
 
-async function applyRemote(id,payload){
+async function applyRemote(id,payload,v,g){
   if(!S[id]||!payload||seen[id]===payload||dirty.has(id)||writing.has(id))return;
   let d; try{d=await decrypt(payload)}catch(e){return}
-  if(dirty.has(id)||writing.has(id))return;
+  if(dirty.has(id)||writing.has(id)||gen[id]!==g)return;
   const root=$(`[data-ev-root="${id}"]`);
   if(mounted.has(id)&&root&&root.contains(document.activeElement))return; // aplica no próximo ciclo, para não atrapalhar quem está digitando
-  seen[id]=payload;
-  const m=merge(id,d);
+  seen[id]=payload; ver[id]=v;
+  const m=merge(id,d); base[id]=clone(m);
   if(JSON.stringify(m)===JSON.stringify(S[id]))return;
   S[id]=m;
   if(mounted.has(id))mount(id); else updateComputed(id);
@@ -730,18 +887,19 @@ async function applyRemote(id,payload){
 let pulling=false;
 async function pull(){
   if(pulling)return; pulling=true;
+  const g=Object.assign({},gen);
   try{
     if(REMOTE){
       const rows=await remoteLoad();
-      for(const r of rows)await applyRemote(r.id,r.payload);
+      for(const r of rows)await applyRemote(r.id,r.payload,r.updated_at,g[r.id]);
       if(!dirty.size&&!writing.size)setSave('saved');
     }else{
-      for(const id of Object.keys(S))await applyRemote(id,localStorage.getItem(LKEY+id));
+      for(const id of Object.keys(S))await applyRemote(id,localStorage.getItem(LKEY+id),'local',g[id]);
       if(!dirty.size&&!writing.size)setSave('local');
     }
   }catch(e){
     if(isDenied(e))setSave('denied'); else if(saveState!=='saving')setSave('offline');
-  }finally{pulling=false}
+  }finally{pulling=false;if(openId)updatePrazos(openId)}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll(); else if(SES)pull()});
 window.addEventListener('pagehide',flushAll);
@@ -791,9 +949,19 @@ document.addEventListener('click',e=>{
     const f=$(`[data-ev-root="${id}"] [data-id="${it.id}"] :is(input:not([type=checkbox]),textarea)`); if(f)f.focus();
   }else if(act==='del'){
     const row=b.closest('[data-id]'); if(!row)return;
-    ev[row.dataset.list]=ev[row.dataset.list].filter(x=>x.id!==row.dataset.id);
+    const list=row.dataset.list, i=ev[list].findIndex(x=>x.id===row.dataset.id); if(i<0)return;
+    const it=ev[list][i], prev=i?ev[list][i-1].id:null, nome=String(it.item||it.t||it.desc||it.titulo||it.nome||it.texto||'').trim();
+    ev[list].splice(i,1);
     mount(id); touch(id);
-  }
+    toast(nome?`“${nome.length>40?nome.slice(0,40)+'…':nome}” foi removido`:'Item removido','Desfazer',()=>{
+      const l=S[id][list]; if(l.some(x=>x.id===it.id))return;
+      l.splice(prev?l.findIndex(x=>x.id===prev)+1||l.length:0,0,it);
+      redraw(id); touch(id);
+    });
+  }else if(act==='ir'){
+    const alvo=$(`[data-list="${b.dataset.alvo}"][data-id="${b.dataset.item}"]`,root); if(!alvo)return;
+    alvo.scrollIntoView({behavior:smooth(),block:'center'}); const f=$('input:not([type=checkbox])',alvo); if(f)f.focus({preventScroll:true});
+  }else if(act==='relatorio')relatorio(ev);
 });
 
 const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
@@ -840,6 +1008,35 @@ function spy(){
   $$('.nl').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav===cur)));
 }
 window.addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(()=>{ticking=false;spy()})}},{passive:true});
+
+/* ---------- relatório ---------- */
+function reportHTML(ev){
+  const n=v=>v==null?'—':String(v), base=ev.inscritos||ev.cap, tot=custoTotal(ev), c=chk(ev);
+  const bloco=(t,h)=>h?`<h2>${t}</h2>${h}`:'', txt=v=>String(v||'').trim()?`<p>${esc(v)}</p>`:'';
+  const prog=ev.pagamentos.reduce((a,p)=>a+(p.valor||0),0), pago=ev.pagamentos.reduce((a,p)=>a+(p.pago?(p.valor||0):0),0);
+  const custos=ev.custos.length?`<table><thead><tr><th>Item</th><th>Detalhe</th><th>Status</th><th class="n">Total</th></tr></thead><tbody>${ev.custos.map(r=>`<tr><td>${esc(r.item||'Sem nome')}</td><td>${esc(r.det)}</td><td>${esc(r.status)}</td><td class="n">${rowTxt(ev,r)}</td></tr>`).join('')}</tbody></table>
+    <table><tbody><tr><td><b>Total previsto</b></td><td class="n"><b>${brl(tot)}</b></td></tr>${ev.verba==null?'':`<tr><td>Verba aprovada</td><td class="n">${brl(ev.verba)}</td></tr><tr><td>Saldo da verba</td><td class="n">${brl(ev.verba-tot)}</td></tr>`}${ev.pagamentos.length?`<tr><td>Pagamentos feitos</td><td class="n">${brl(pago)}</td></tr><tr><td>Pagamentos a fazer</td><td class="n">${brl(prog-pago)}</td></tr>`:''}</tbody></table>`:'';
+  const fb=ev.feedbacks.filter(f=>String(f.texto||'').trim()), abertas=ev.checklist.filter(i=>!i.ok&&i.t), parc=ev.parceiros.filter(p=>p.nome);
+  return `<header><img alt="DM Contábil" src="${$('.logo').src}"><div><h1>${esc(ev.nome||'Evento '+pad(ev.n))}</h1><p>${esc([ev.data?fmtD(ev.data)+(ev.hora?' às '+ev.hora:''):'Data a definir',ev.local||'Local a definir',SHORT[CAPS[ev.tipo]]].join(' · '))}</p></div></header>
+    <div class="rk"><div><span>Pessoas previstas</span><b>${n(ev.cap)}</b></div><div><span>Inscritos</span><b>${n(ev.inscritos)}</b></div><div><span>Presentes</span><b>${n(ev.presentes)}</b></div><div><span>Comparecimento ${ev.inscritos?'(inscritos)':'(previstas)'}</span><b>${ev.presentes!=null&&base?Math.round(ev.presentes/base*100)+'%':'—'}</b></div></div>
+    ${bloco('Tema',txt(ev.tema))}${bloco('Objetivo',txt(ev.objetivo))}${bloco('Resultado esperado',txt(ev.resultado))}
+    ${bloco('Feedbacks',fb.length?fb.map(f=>`<blockquote>${f.nome?`<b>${esc(f.nome)}</b>`:''}<p>${esc(f.texto)}</p></blockquote>`).join(''):'<p>Nenhum feedback registrado.</p>')}
+    ${bloco('Custos',custos)}
+    ${bloco('Parceiros',parc.length?`<ul>${parc.map(p=>`<li>${esc(p.nome)} (${esc(p.papel)})</li>`).join('')}</ul>`:'')}
+    ${bloco('Checklist',`<p>${c.done} de ${c.total} tarefas concluídas.${abertas.length?' Em aberto:':''}</p>${abertas.length?`<ul>${abertas.map(i=>`<li>${esc(i.t)}</li>`).join('')}</ul>`:''}`)}
+    <footer>Relatório gerado em ${fmtD(hoje())} · Eventos DM Contábil</footer>`;
+}
+async function relatorio(ev){
+  const box=$('#report'), titulo=document.title;
+  box.innerHTML=reportHTML(ev);
+  document.body.classList.add('printing');
+  document.title=`Relatório ${ev.nome||'Evento '+pad(ev.n)} ${ev.data||MES[ev.n-1]}`.replace(/[\\/:*?"<>|]/g,' ');
+  const fim=()=>{document.body.classList.remove('printing');document.title=titulo;box.innerHTML='';['pointerdown','keydown'].forEach(t=>document.removeEventListener(t,fim,true))};
+  try{await $('img',box).decode()}catch(e){}
+  window.print();
+  // No iPhone o aviso de fim da impressão chega cedo demais; por isso a limpeza espera o próximo toque.
+  ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,fim,true));
+}
 
 /* ---------- backup ---------- */
 $('#btn-exp').addEventListener('click',()=>{
